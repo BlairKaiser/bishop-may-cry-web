@@ -60,7 +60,7 @@
   if (q.get('api') === 'webgl2') { try { Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); } catch (e) {} }
   var dprCap = parseFloat(q.get('dpr') || '1.5'); if (!(dprCap > 0)) dprCap = 1.5;
   var B = 'Build/';
-  var files = {"loader": "Web_ipad.loader.js", "bytes": 82781610, "dataParts": ["Web_ipad.data.000.bin", "Web_ipad.data.001.bin", "Web_ipad.data.002.bin", "Web_ipad.data.003.bin", "Web_ipad.data.004.bin"], "codeParts": ["Web_ipad.wasm.000.bin"], "frameworkParts": ["Web_ipad.framework.js.000.bin"]};
+  var files = {"loader": "Web_ipad.loader.js", "bytes": 127430548, "dataParts": ["Web_ipad.data.000.bin", "Web_ipad.data.001.bin", "Web_ipad.data.002.bin", "Web_ipad.data.003.bin", "Web_ipad.data.004.bin", "Web_ipad.data.005.bin", "Web_ipad.data.006.bin", "Web_ipad.data.007.bin"], "codeParts": ["Web_ipad.wasm.000.bin"], "frameworkParts": ["Web_ipad.framework.js.000.bin"]};
   var note = document.getElementById('note'), fill = document.getElementById('fill'), err = document.getElementById('err');
   function fail(m) { err.textContent = String(m); console.error(m); }
   // захват указателя (мышь в бою): если браузер отказал (нет жеста, окно не в фокусе, iPad без мыши) — не ошибка игры, а тихий отказ.
