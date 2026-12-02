@@ -37,6 +37,7 @@
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="bmc-safe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
 <div id="choose">
   <h1>BISHOP MAY CRY</h1>
   <div class="ask">Как будешь играть? · How do you play?</div>
@@ -44,7 +45,7 @@
     <button id="pick-pc" type="button">ПК<small>мышь и клавиатура · mouse &amp; keyboard</small></button>
     <button id="pick-touch" type="button">Телефон / планшет<small>касания · touch</small></button>
   </div>
-  <div class="ver">web</div>
+  <div class="ver">web 02.12 v3</div>
 </div>
 <div id="load">
   <div>BISHOP MAY CRY</div>
@@ -60,7 +61,7 @@
   if (q.get('api') === 'webgl2') { try { Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); } catch (e) {} }
   var dprCap = parseFloat(q.get('dpr') || '1.5'); if (!(dprCap > 0)) dprCap = 1.5;
   var B = 'Build/';
-  var files = {"loader": "Web_ipad.loader.js", "bytes": 127430548, "dataParts": ["Web_ipad.data.000.bin", "Web_ipad.data.001.bin", "Web_ipad.data.002.bin", "Web_ipad.data.003.bin", "Web_ipad.data.004.bin", "Web_ipad.data.005.bin", "Web_ipad.data.006.bin", "Web_ipad.data.007.bin"], "codeParts": ["Web_ipad.wasm.000.bin"], "frameworkParts": ["Web_ipad.framework.js.000.bin"]};
+  var files = {"loader": "Web_ipad.loader.js", "bytes": 127512438, "dataParts": ["Web_ipad.data.000.bin", "Web_ipad.data.001.bin", "Web_ipad.data.002.bin", "Web_ipad.data.003.bin", "Web_ipad.data.004.bin", "Web_ipad.data.005.bin", "Web_ipad.data.006.bin", "Web_ipad.data.007.bin"], "codeParts": ["Web_ipad.wasm.000.bin"], "frameworkParts": ["Web_ipad.framework.js.000.bin"]};
   var note = document.getElementById('note'), fill = document.getElementById('fill'), err = document.getElementById('err');
   function fail(m) { err.textContent = String(m); console.error(m); }
   // захват указателя (мышь в бою): если браузер отказал (нет жеста, окно не в фокусе, iPad без мыши) — не ошибка игры, а тихий отказ.
@@ -101,6 +102,8 @@
     if (mode) return;
     mode = m; window.BMC_MODE = m;
     try { var u = new URL(location.href); u.searchParams.set('mode', m); history.replaceState(null, '', u.toString()); } catch (e) {}
+    // 02.12, касания: свайп от левого края в Safari — «назад» (страница с игрой ушла бы). Лишняя запись истории: «назад» снимает её, страница остаётся
+    if (m === 'touch') { try { history.pushState({ bmc: 1 }, '', location.href); window.addEventListener('popstate', function () { history.pushState({ bmc: 1 }, '', location.href); }); } catch (e) {} }
     document.getElementById('choose').style.display = 'none';
     if (m === 'pc') { try { document.getElementById('unity-canvas').focus(); } catch (e) {} }
     if (ready) start(ready);
@@ -111,7 +114,7 @@
   function start(urls) {
     var config = {
       dataUrl: urls.data, frameworkUrl: urls.framework, codeUrl: urls.code,
-      streamingAssetsUrl: 'StreamingAssets', companyName: 'BMC', productName: 'BISHOP MAY CRY', productVersion: 'web',
+      streamingAssetsUrl: 'StreamingAssets', companyName: 'BMC', productName: 'BISHOP MAY CRY', productVersion: 'web 02.12 v3',
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, dprCap),
       matchWebGLToCanvasSize: true, autoSyncPersistentDataPath: true,
       errorHandler: function (e, url, line) { var m = String(e && (e.message || e)); if (/pointer ?lock/i.test(m)) { console.warn('pointer lock refused: ' + m); return true; } console.error('game error: ' + m + ' ' + (url || '') + ':' + (line || '')); return false; },
@@ -122,6 +125,18 @@
     createUnityInstance(document.getElementById('unity-canvas'), config, function (p) { fill.style.width = (40 + 60 * p).toFixed(0) + '%'; })
       .then(function (inst) {
         window.unityInstance = inst; document.getElementById('load').style.display = 'none';
+        // 02.12, касания: кнопки — в миллиметрах экрана. Игре — размер холста в CSS-пикселях и безопасные отступы (вырез, скругления, полоска «домой»):
+        // «dpr,cssW,cssH,l,t,r,b» → TouchControls.OnWebMetrics. Сразу, через секунду и при каждом повороте / смене размера
+        function metrics() {
+          var c = document.getElementById('unity-canvas').getBoundingClientRect(), s = getComputedStyle(document.getElementById('bmc-safe'));
+          var px = function (v) { return (parseFloat(v) || 0).toFixed(1); };
+          return [(window.devicePixelRatio || 1).toFixed(3), c.width.toFixed(1), c.height.toFixed(1), px(s.paddingLeft), px(s.paddingTop), px(s.paddingRight), px(s.paddingBottom)].join(',');
+        }
+        window.BMC_METRICS = metrics;
+        function sendMetrics() { try { inst.SendMessage('TouchControls', 'OnWebMetrics', metrics()); } catch (e) {} }
+        sendMetrics(); setTimeout(sendMetrics, 1000); setTimeout(sendMetrics, 4000);
+        window.addEventListener('resize', function () { setTimeout(sendMetrics, 150); });
+        window.addEventListener('orientationchange', function () { setTimeout(sendMetrics, 400); });
         // ПК: браузер снял захват мыши (Esc, Alt+Tab) — игре сказать сразу: посреди боя она откроет паузу (TouchControls.OnWebPointerLockLost)
         document.addEventListener('pointerlockchange', function () {
           if (!document.pointerLockElement && mode === 'pc') { try { inst.SendMessage('TouchControls', 'OnWebPointerLockLost'); } catch (e) {} }
